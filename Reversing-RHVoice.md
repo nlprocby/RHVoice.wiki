@@ -125,3 +125,83 @@ constructor initializes each of the four hardcoded languages
 So, putting `data/languages/Russian` etc. into RHVoice.dll
 dir solved initialization problem.
 
+
+### Asking RHVoice to speak up
+
+Just passing "text" to engine is not enough. Text needs to
+be wrapped into `message` object, which includes text, its
+length, but also synthesis parameters such as main voice,
+and this one is obligatory. I've got this information from
+`RHVoice_message_struct` in `src/lib/lib.cpp` file after
+inspecting public `RHVoice_speak` function mentioned in
+`src/lib/lib.def`. `lib.def` defines which functions are
+visible from RHVoice.dll
+
+Important step was to add logging to `RHVoice_new_message`
+function from `src/lib/lib.cpp`. This allowed to pinpoint
+exact error message at runtime, which appeared to be:
+
+    RHVoice_new_message: No synthesis parameters
+
+Feeding empty `synth_params` to `RHVoice_new_message`
+call gave another error on stderr log output:
+
+    RHVoice_new_message: The main voice name is mandatory
+
+This attribute is called `voice_profile`. The difference
+between "voice" and "voice profile" is that "voice" object
+contains info sample rate, language, gender, country, and
+"voice profile" contains multiple voices and functions to
+select voice for specific language or select voice based on
+text data. So, "voice profile" is basically a combination of
+selected voices for narrating some text content.
+
+From the start every voice gets a profile with the same name.
+Specifying voice name in `synth_param` in the message made a
+callback function called after invoking `RHVoice_speak`.
+There is still no sound, but it is a bit of a progress. FWIW,
+stings "text" resulted in 17 calls to callback function.
+Might be pretty slow if Python will called too many times.
+
+
+### Making sound from RHVoice data
+
+Callback functions were specified when initializing RHVoice
+engine. One callback function to be exact - `speech_callback`
+is obligatory. Inspection shows that it's called from
+`src/core/hts_engine_call.cpp`. The caller is method
+`sink::on_input()`, which seems to be callback too.
+
+When executing `RHVoice.py` wrapper (which is a work in
+progress at the moment), this message is seen on the screen:
+
+    default Engine is default
+
+It appears right before callback is executed. This string is
+`src/third-party/mage/mage.cpp` and in particular in
+`MAGE::Mage::addEngine`. Looks like RHVoice doesn't produce
+sound itself, but uses 3rd party library.
+
+Mage is found on http://mage.numediart.org/ and it is a
+library for speech synthesis in environments that need fast
+response. So, this is the code that produces actual sound,
+and it says it is based on HTS engine, which describes
+itself as "software to synthesize speech waveform". 
+http://hts-engine.sourceforge.net/ Now I am confused. If HTS
+makes waveforms (digital sound data or samples), then what
+Mage does?
+
+Mage is written by Maria Astrinaki, also a lady like Olga
+Yakovleva. It has a very tidy and good looking web site with
+a couple of interesting scientific papers about the subject.
+But still no answer, where is the difference? After few more
+hours the answer is - Mage is HTS with real-time streaming
+capability.
+
+http://www.numediart.org/projects/project-13-2-phts-for-maxmsp/
+
+Both synthesizers use HMM or Hidden Markov Models, which has
+very cool example on Wikipedia page, but it doesn't explain
+how to get the sound out. Clearly, the samples received by
+`speech_callback` should be the waveform, but which format
+is it in?
