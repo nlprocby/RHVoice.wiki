@@ -173,7 +173,7 @@ is obligatory. Inspection shows that it's called from
 `sink::on_input()`, which seems to be callback too.
 
 When executing `RHVoice.py` wrapper (which is a work in
-progress at the moment), this message is seen on the screen:
+progress at the moment), this message is seen on the stderr:
 
     default Engine is default
 
@@ -205,3 +205,37 @@ very cool example on Wikipedia page, but it doesn't explain
 how to get the sound out. Clearly, the samples received by
 `speech_callback` should be the waveform, but which format
 is it in?
+
+I joined the pieces and wrote them into binary file, loaded
+with Raw Data import into Audacity and found by trying that
+the data is 16000 Hz, 16 bit per sample, mono. Used Python
+wave modules and voila - after few more hours there is a
+dumped wave file. 
+
+
+### Handling Russian language
+
+### Speeding up the speech
+
+It appeared that the produced sound was both slow and low.
+The answer was to tweak parameters of the synthesizer. The
+experimental way after one more day is to set
+`relative_pitch` and `relative_rate` to 1.0, but how does
+it work is not completely clear, because there is also
+`absolute` values for the same params.
+
+### Getting volume higher
+
+Setting `relative_volume` to 1.o solved the problem.
+
+### Adding command line interface
+
+Finally, to make it a convenient command line tool, a
+command line help and parameter for -i input and -o output
+files were added.
+
+### Getting output to speakers
+
+The realtime interaces to send waveform to speakers requires
+more time and more sources, but it is possible, just not in
+this timeframe.
